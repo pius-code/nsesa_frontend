@@ -27,6 +27,7 @@ import {
   ArrowDownRight,
   Clock,
   RotateCcw,
+  Search,
 } from "lucide-react"
 import api from "@/lib/axios"
 import { Button } from "@/components/ui/button"
@@ -170,6 +171,7 @@ export default function InventoryPage() {
   const queryClient = useQueryClient()
   const { data: branches = [] } = useBranches()
   const [selectedBranch, setSelectedBranch] = useState<string>("all")
+  const [search, setSearch] = useState("")
   const { data: inventory = [], isLoading } = useInventory(selectedBranch)
   const { data: allInventory = [] } = useInventory("all")
   const { data: categories = [] } = useCategories()
@@ -219,6 +221,17 @@ export default function InventoryPage() {
 
     return map
   }, [allInventory, defaultMainBranchName])
+
+  const filteredInventory = useMemo(() => {
+    const query = search.trim().toLowerCase()
+    if (!query) return inventory
+
+    return inventory.filter((item) =>
+      item.product_name.toLowerCase().includes(query) ||
+      (item.sku && item.sku.toLowerCase().includes(query)) ||
+      (item.category_name && item.category_name.toLowerCase().includes(query))
+    )
+  }, [inventory, search])
 
   const [showForm, setShowForm] = useState(false)
   const [showBulkImport, setShowBulkImport] = useState(false)
@@ -648,10 +661,23 @@ export default function InventoryPage() {
         <div>
           <h2 className="text-base font-bold text-zinc-900">Products Catalog</h2>
           <p className="text-xs text-zinc-500">
-            {inventory.length} product{inventory.length !== 1 ? "s" : ""} {selectedBranch === "all" ? "across all branches" : `in ${selectedBranch}`}
+            {search.trim()
+              ? `Showing ${filteredInventory.length} of ${inventory.length} products`
+              : `${inventory.length} product${inventory.length !== 1 ? "s" : ""} ${selectedBranch === "all" ? "across all branches" : `in ${selectedBranch}`}`}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex w-full sm:w-auto flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-64">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" aria-hidden="true" />
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name, SKU, or category"
+              aria-label="Search inventory by product name, SKU, or category"
+              className="pl-9"
+            />
+          </div>
           <Button
             onClick={exportStockToCSV}
             variant="outline"
@@ -976,9 +1002,15 @@ export default function InventoryPage() {
             <p className="text-sm font-semibold text-zinc-700">No products in inventory</p>
             <p className="text-xs text-zinc-400 mt-0.5">Click &quot;Add Product&quot; to get started.</p>
           </div>
+        ) : filteredInventory.length === 0 ? (
+          <div className="py-16 text-center">
+            <Search className="h-10 w-10 text-zinc-300 mx-auto mb-2" />
+            <p className="text-sm font-semibold text-zinc-700">No matching products</p>
+            <p className="text-xs text-zinc-400 mt-0.5">Try a different product name, SKU, or category.</p>
+          </div>
         ) : (
           <div className="divide-y divide-zinc-100">
-            {inventory.map((item) => {
+            {filteredInventory.map((item) => {
               const isEditing = editingId === item._id
               const isDeleting = deletingId === item._id
               const isLowStock = item.amount_available > 0 && item.amount_available <= LOW_STOCK_THRESHOLD
