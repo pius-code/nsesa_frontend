@@ -488,10 +488,17 @@ function MandatoryMainBranchModal({ shopName }: { shopName: string }) {
   const [branchName, setBranchName] = useState("");
   const [location, setLocation] = useState("");
   const [phone, setPhone] = useState("");
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const handleSignOut = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    await safeSignOut("/login");
+  };
 
   const createMutation = useMutation({
     mutationFn: async () => {
-      const { data } = await api.post("/api/v1/branches", {
+      const { data } = await api.post<BranchOption>("/api/v1/branches", {
         branch_name: branchName.trim(),
         location: location.trim() || undefined,
         phone: phone.trim() || undefined,
@@ -499,10 +506,19 @@ function MandatoryMainBranchModal({ shopName }: { shopName: string }) {
       });
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (createdBranch) => {
       toast.success("Main branch established successfully!");
+      if (createdBranch?.id) {
+        queryClient.setQueryData<BranchOption[]>(["branches"], (old) => {
+          if (!Array.isArray(old) || old.length === 0) {
+            return [createdBranch];
+          }
+          return old.some((b) => b.id === createdBranch.id) ? old : [createdBranch, ...old];
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ["branches"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-profile"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-overview"] });
       queryClient.invalidateQueries({ queryKey: ["overview"] });
     },
     onError: (err) => {
@@ -511,14 +527,14 @@ function MandatoryMainBranchModal({ shopName }: { shopName: string }) {
   });
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl border border-zinc-200 shadow-2xl max-w-md w-full p-6 animate-in fade-in zoom-in-95 duration-200 space-y-5">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+      <div className="my-auto bg-white rounded-2xl border border-zinc-200 shadow-2xl max-w-md w-full p-5 sm:p-6 animate-in fade-in zoom-in-95 duration-200 space-y-5">
         <div className="flex items-center gap-3">
           <div className="h-12 w-12 rounded-xl bg-green-100 flex items-center justify-center text-green-700 shrink-0">
             <Building2 className="h-6 w-6" />
           </div>
-          <div>
-            <h2 className="text-lg font-bold text-zinc-900 leading-tight">Welcome to {shopName}!</h2>
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold text-zinc-900 leading-tight truncate">Welcome to {shopName}!</h2>
             <p className="text-xs text-zinc-500 mt-0.5">Setup your first branch to get started</p>
           </div>
         </div>
@@ -558,7 +574,7 @@ function MandatoryMainBranchModal({ shopName }: { shopName: string }) {
               placeholder="e.g. Main Branch, Central Store, HQ"
               value={branchName}
               onChange={(e) => setBranchName(e.target.value)}
-              className="w-full h-10 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/10"
+              className="w-full h-11 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/10"
               required
               autoFocus
             />
@@ -571,7 +587,7 @@ function MandatoryMainBranchModal({ shopName }: { shopName: string }) {
               placeholder="e.g. Osu Oxford Street, Accra"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              className="w-full h-10 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/10"
+              className="w-full h-11 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/10"
             />
           </div>
 
@@ -582,14 +598,14 @@ function MandatoryMainBranchModal({ shopName }: { shopName: string }) {
               placeholder="e.g. 0244123456"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full h-10 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/10"
+              className="w-full h-11 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/10"
             />
           </div>
 
           <button
             type="submit"
-            disabled={!branchName.trim() || createMutation.isPending}
-            className="w-full h-11 rounded-lg bg-green-700 hover:bg-green-800 text-white font-semibold text-sm transition shadow-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            disabled={!branchName.trim() || createMutation.isPending || isLoggingOut}
+            className="w-full min-h-[44px] h-11 rounded-lg bg-green-700 hover:bg-green-800 text-white font-semibold text-sm transition shadow-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {createMutation.isPending ? (
               <>
@@ -601,6 +617,27 @@ function MandatoryMainBranchModal({ shopName }: { shopName: string }) {
             )}
           </button>
         </form>
+
+        <div className="pt-2 border-t border-zinc-100">
+          <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={isLoggingOut || createMutation.isPending}
+            className="w-full min-h-[44px] rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-red-50 hover:border-red-200 hover:text-red-600 text-zinc-600 font-medium text-sm transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+          >
+            {isLoggingOut ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin text-red-600" />
+                <span>Signing out...</span>
+              </>
+            ) : (
+              <>
+                <LogOut className="h-4 w-4" />
+                <span>Sign out</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
     </div>
   );

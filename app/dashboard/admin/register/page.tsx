@@ -42,7 +42,13 @@ export default function RegisterPage() {
 
   const mutation = useMutation({
     mutationFn: async () => {
-      const { data } = await api.post("/api/v1/registerme", form);
+      const { data } = await api.post("/api/v1/registerme", {
+        ...form,
+        worker_name: form.worker_name.trim(),
+        worker_shop_name: form.worker_shop_name.trim(),
+        worker_email: form.worker_email.trim(),
+        worker_phone: form.worker_phone.trim(),
+      });
       return data;
     },
     onSuccess: () => {
